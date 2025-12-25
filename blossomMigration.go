@@ -9,7 +9,8 @@ import (
 
 func migrateBlossomMetadata(bl *blossom.BlossomServer) {
 	// Create a temporary Blossom dbWrapper for the migration
-	outboxDBWrapper := blossom.EventStoreBlobIndexWrapper{Store: outboxDB, ServiceURL: "https://" + config.RelayURL}
+	// Use http:// for Tor .onion addresses as they are already encrypted
+	outboxDBWrapper := blossom.EventStoreBlobIndexWrapper{Store: outboxDB, ServiceURL: "http://" + config.RelayURL}
 
 	// List all BlobDescriptor for the relay owner pubkey
 	ownerPubkey := nPubToPubkey(config.OwnerNpub)

@@ -11,7 +11,8 @@ import (
 func blast(ev *nostr.Event) {
 	ctx := context.Background()
 	for _, url := range config.BlastrRelays {
-		ctx, cancel := context.WithTimeout(ctx, time.Second*5)
+		// Extended timeout for Tor connections (15 seconds)
+		ctx, cancel := context.WithTimeout(ctx, time.Second*15)
 		relay, err := pool.EnsureRelay(url)
 		if err != nil {
 			cancel()

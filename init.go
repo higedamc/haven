@@ -99,7 +99,7 @@ func initRelays() {
 	privateRelay.Info.Icon = config.PrivateRelayIcon
 	privateRelay.Info.Version = config.RelayVersion
 	privateRelay.Info.Software = config.RelaySoftware
-	privateRelay.ServiceURL = "https://" + config.RelayURL + "/private"
+	privateRelay.ServiceURL = "http://" + config.RelayURL + "/private"
 
 	if !privateRelayLimits.AllowEmptyFilters {
 		privateRelay.RejectFilter = append(privateRelay.RejectFilter, policies.NoEmptyFilters)
@@ -182,7 +182,7 @@ func initRelays() {
 	chatRelay.Info.Icon = config.ChatRelayIcon
 	chatRelay.Info.Version = config.RelayVersion
 	chatRelay.Info.Software = config.RelaySoftware
-	chatRelay.ServiceURL = "https://" + config.RelayURL + "/chat"
+	chatRelay.ServiceURL = "http://" + config.RelayURL + "/chat"
 
 	if !chatRelayLimits.AllowEmptyFilters {
 		chatRelay.RejectFilter = append(chatRelay.RejectFilter, policies.NoEmptyFilters)
@@ -294,7 +294,7 @@ func initRelays() {
 	outboxRelay.Info.Icon = config.OutboxRelayIcon
 	outboxRelay.Info.Version = config.RelayVersion
 	outboxRelay.Info.Software = config.RelaySoftware
-	outboxRelay.ServiceURL = "https://" + config.RelayURL
+	outboxRelay.ServiceURL = "http://" + config.RelayURL
 
 	if !outboxRelayLimits.AllowEmptyFilters {
 		outboxRelay.RejectFilter = append(outboxRelay.RejectFilter, policies.NoEmptyFilters)
@@ -359,26 +359,45 @@ func initRelays() {
 		}
 	})
 
-	bl := blossom.New(outboxRelay, "https://"+config.RelayURL)
+	// Use http:// for Tor .onion addresses as they are already encrypted
+	serviceURL := "http://" + config.RelayURL
+	slog.Info("🌸 Initializing Blossom server", "serviceURL", serviceURL, "storagePath", config.BlossomPath)
+	bl := blossom.New(outboxRelay, serviceURL)
 	bl.Store = blossom.EventStoreBlobIndexWrapper{Store: blossomDB, ServiceURL: bl.ServiceURL}
+	slog.Debug("Blossom store configured", "serviceURL", bl.ServiceURL)
 	bl.StoreBlob = append(bl.StoreBlob, func(ctx context.Context, sha256 string, ext string, body []byte) error {
 		slog.Debug("storing blob", "sha256", sha256, "ext", ext)
-		file, err := fs.Create(config.BlossomPath + sha256)
+		file, err := fs.Create(config.BlossomPath + "/" + sha256)
 		if err != nil {
+			slog.Error("🚫 Failed to create blob file", "error", err, "path", config.BlossomPath+"/"+sha256)
 			return err
 		}
+		defer file.Close()
 		if _, err := io.Copy(file, bytes.NewReader(body)); err != nil {
+			slog.Error("🚫 Failed to write blob data", "error", err)
 			return err
 		}
+		slog.Info("✅ Blob stored successfully", "sha256", sha256, "size", len(body))
 		return nil
 	})
 	bl.LoadBlob = append(bl.LoadBlob, func(ctx context.Context, sha256 string, ext string) (io.ReadSeeker, error) {
 		slog.Debug("loading blob", "sha256", sha256, "ext", ext)
-		return fs.Open(config.BlossomPath + sha256)
+		file, err := fs.Open(config.BlossomPath + "/" + sha256)
+		if err != nil {
+			slog.Error("🚫 Failed to load blob", "error", err, "path", config.BlossomPath+"/"+sha256)
+			return nil, err
+		}
+		return file, nil
 	})
 	bl.DeleteBlob = append(bl.DeleteBlob, func(ctx context.Context, sha256 string, ext string) error {
 		slog.Debug("deleting blob", "sha256", sha256, "ext", ext)
-		return fs.Remove(config.BlossomPath + sha256)
+		err := fs.Remove(config.BlossomPath + "/" + sha256)
+		if err != nil {
+			slog.Error("🚫 Failed to delete blob", "error", err, "path", config.BlossomPath+"/"+sha256)
+			return err
+		}
+		slog.Info("✅ Blob deleted successfully", "sha256", sha256)
+		return nil
 	})
 	bl.RejectUpload = append(bl.RejectUpload, func(ctx context.Context, event *nostr.Event, size int, ext string) (bool, string, int) {
 		if event.PubKey == nPubToPubkey(config.OwnerNpub) {
@@ -395,7 +414,7 @@ func initRelays() {
 	inboxRelay.Info.Icon = config.InboxRelayIcon
 	inboxRelay.Info.Version = config.RelayVersion
 	inboxRelay.Info.Software = config.RelaySoftware
-	inboxRelay.ServiceURL = "https://" + config.RelayURL + "/inbox"
+	inboxRelay.ServiceURL = "http://" + config.RelayURL + "/inbox"
 
 	if !inboxRelayLimits.AllowEmptyFilters {
 		inboxRelay.RejectFilter = append(inboxRelay.RejectFilter, policies.NoEmptyFilters)
