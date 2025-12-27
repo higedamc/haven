@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta name="theme-color" content="#ffffff" />
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/static/favicon.ico" type="image/x-icon" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Haven Database Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap");
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      .json-viewer {
+        background: #1f2937;
+        border-radius: 8px;
+        padding: 16px;
+        overflow-x: auto;
+        max-height: 600px;
+      }
+      .kind-card {
+        transition: all 0.2s;
+        cursor: pointer;
+      }
+      .kind-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 25px rgba(167, 139, 250, 0.3);
+      }
+      .loading {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid rgba(167, 139, 250, 0.3);
+        border-radius: 50%;
+        border-top-color: #a78bfa;
+        animation: spin 1s ease-in-out infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+      <!-- Header -->
+      <div class="mb-8">
+        <h1 class="text-4xl font-bold text-purple-400 mb-2">
+          📊 Haven Database Dashboard
+        </h1>
+        <p class="text-gray-400">View stored Nostr events by kind</p>
+      </div>
+
+      <!-- Stats Summary -->
+      <div class="bg-gray-800 rounded-lg p-6 mb-8">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold mb-2">Total Events</h2>
+            <p id="total-events" class="text-3xl font-bold text-purple-400">-</p>
+          </div>
+          <div>
+            <h2 class="text-xl font-semibold mb-2">Event Kinds</h2>
+            <p id="total-kinds" class="text-3xl font-bold text-purple-400">-</p>
+          </div>
+          <div>
+            <button 
+              onclick="loadStats()" 
+              class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition"
+            >
+              🔄 Refresh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loading" class="text-center py-12">
+        <div class="loading mx-auto mb-4"></div>
+        <p class="text-gray-400">Loading database statistics...</p>
+      </div>
+
+      <!-- Kind Cards Grid -->
+      <div id="kinds-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8" style="display: none;">
+      </div>
+
+      <!-- Event Details Modal -->
+      <div id="modal" class="fixed inset-0 bg-black bg-opacity-75 hidden items-center justify-center z-50" onclick="closeModal(event)">
+        <div class="bg-gray-800 rounded-lg max-w-4xl w-full mx-4 max-h-[90vh] overflow-hidden" onclick="event.stopPropagation()">
+          <div class="p-6 border-b border-gray-700 flex justify-between items-center">
+            <h3 class="text-2xl font-bold" id="modal-title">Events</h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-white text-2xl">×</button>
+          </div>
+          <div class="p-6 overflow-y-auto" style="max-height: calc(90vh - 120px);">
+            <div id="modal-loading" class="text-center py-12">
+              <div class="loading mx-auto mb-4"></div>
+              <p class="text-gray-400">Loading events...</p>
+            </div>
+            <pre id="modal-content" class="json-viewer text-sm text-gray-300" style="display: none;"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let statsData = null;
+
+      async function loadStats() {
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('kinds-grid').style.display = 'none';
+        
+        try {
+          const response = await fetch('/api/stats');
+          const data = await response.json();
+          statsData = data;
+          
+          // Update summary
+          document.getElementById('total-events').textContent = data.total.toLocaleString();
+          
+          // Count unique kinds
+          const uniqueKinds = new Set(data.stats.map(s => s.kind));
+          document.getElementById('total-kinds').textContent = uniqueKinds.size;
+          
+          // Group by kind
+          const kindGroups = {};
+          data.stats.forEach(stat => {
+            if (!kindGroups[stat.kind]) {
+              kindGroups[stat.kind] = [];
+            }
+            kindGroups[stat.kind].push(stat);
+          });
+          
+          // Render kind cards
+          const grid = document.getElementById('kinds-grid');
+          grid.innerHTML = '';
+          
+          Object.keys(kindGroups).sort((a, b) => a - b).forEach(kind => {
+            const stats = kindGroups[kind];
+            const totalCount = stats.reduce((sum, s) => sum + s.count, 0);
+            
+            const card = document.createElement('div');
+            card.className = 'kind-card bg-gray-800 rounded-lg p-6 border border-gray-700';
+            
+            const dbBadges = stats.map(s => 
+              `<span class="inline-block bg-purple-900 text-purple-200 px-2 py-1 rounded text-xs mr-2 mb-2">
+                ${s.db}: ${s.count.toLocaleString()}
+              </span>`
+            ).join('');
+            
+            card.innerHTML = `
+              <div class="flex justify-between items-start mb-3">
+                <h3 class="text-xl font-bold text-purple-400">Kind ${kind}</h3>
+                <span class="bg-purple-600 text-white px-3 py-1 rounded-full text-sm font-semibold">
+                  ${totalCount.toLocaleString()}
+                </span>
+              </div>
+              <div class="flex flex-wrap">
+                ${dbBadges}
+              </div>
+              <p class="text-gray-400 text-sm mt-3">${getKindDescription(parseInt(kind))}</p>
+            `;
+            
+            stats.forEach(stat => {
+              const clickArea = document.createElement('div');
+              clickArea.className = 'absolute inset-0';
+              clickArea.style.cursor = 'pointer';
+              clickArea.onclick = () => loadEvents(kind, stat.db);
+              card.style.position = 'relative';
+              card.appendChild(clickArea);
+            });
+            
+            grid.appendChild(card);
+          });
+          
+          document.getElementById('loading').style.display = 'none';
+          document.getElementById('kinds-grid').style.display = 'grid';
+        } catch (error) {
+          console.error('Error loading stats:', error);
+          document.getElementById('loading').innerHTML = 
+            '<p class="text-red-400">Error loading statistics. Please try again.</p>';
+        }
+      }
+
+      async function loadEvents(kind, db) {
+        const modal = document.getElementById('modal');
+        modal.style.display = 'flex';
+        document.getElementById('modal-title').textContent = `Kind ${kind} Events (${db})`;
+        document.getElementById('modal-loading').style.display = 'block';
+        document.getElementById('modal-content').style.display = 'none';
+        
+        try {
+          const response = await fetch(`/api/events/${kind}?db=${db}`);
+          const events = await response.json();
+          
+          document.getElementById('modal-content').textContent = 
+            JSON.stringify(events, null, 2);
+          
+          document.getElementById('modal-loading').style.display = 'none';
+          document.getElementById('modal-content').style.display = 'block';
+        } catch (error) {
+          console.error('Error loading events:', error);
+          document.getElementById('modal-loading').innerHTML = 
+            '<p class="text-red-400">Error loading events. Please try again.</p>';
+        }
+      }
+
+      function closeModal(event) {
+        if (!event || event.target.id === 'modal') {
+          document.getElementById('modal').style.display = 'none';
+        }
+      }
+
+      function getKindDescription(kind) {
+        const descriptions = {
+          0: 'User Metadata',
+          1: 'Text Note',
+          2: 'Recommend Relay',
+          3: 'Contacts',
+          4: 'Encrypted Direct Messages',
+          5: 'Event Deletion',
+          6: 'Repost',
+          7: 'Reaction',
+          8: 'Badge Award',
+          9: 'Group Chat Message',
+          10: 'Group Chat Threaded Reply',
+          11: 'Group Thread',
+          12: 'Group Thread Reply',
+          13: 'Seal',
+          14: 'Direct Message',
+          40: 'Channel Creation',
+          41: 'Channel Metadata',
+          42: 'Channel Message',
+          43: 'Channel Hide Message',
+          44: 'Channel Mute User',
+          1059: 'Gift Wrap',
+          1984: 'Reporting',
+          9734: 'Zap Request',
+          9735: 'Zap',
+          10000: 'Mute List',
+          10001: 'Pin List',
+          10002: 'Relay List Metadata',
+          30000: 'Categorized People List',
+          30001: 'Categorized Bookmark List',
+          30008: 'Profile Badges',
+          30009: 'Badge Definition',
+          30017: 'Create or update a stall',
+          30018: 'Create or update a product',
+          30023: 'Long-form Content',
+          30078: 'Application-specific Data',
+        };
+        return descriptions[kind] || 'Unknown Event Type';
+      }
+
+      // Load stats on page load
+      document.addEventListener('DOMContentLoaded', loadStats);
+    </script>
+  </body>
+</html>
+
