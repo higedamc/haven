@@ -139,11 +139,15 @@
             
             const card = document.createElement('div');
             card.className = 'kind-card bg-gray-800 rounded-lg p-6 border border-gray-700';
+            card.style.cursor = 'pointer';
             
-            const dbBadges = stats.map(s => 
-              `<span class="inline-block bg-purple-900 text-purple-200 px-2 py-1 rounded text-xs mr-2 mb-2">
+            // Create clickable DB badges
+            const dbBadgesHTML = stats.map(s => 
+              `<button 
+                class="inline-block bg-purple-900 hover:bg-purple-700 text-purple-200 px-2 py-1 rounded text-xs mr-2 mb-2 transition"
+                onclick="event.stopPropagation(); loadEvents(${kind}, '${s.db}');">
                 ${s.db}: ${s.count.toLocaleString()}
-              </span>`
+              </button>`
             ).join('');
             
             card.innerHTML = `
@@ -153,20 +157,18 @@
                   ${totalCount.toLocaleString()}
                 </span>
               </div>
-              <div class="flex flex-wrap">
-                ${dbBadges}
+              <div class="flex flex-wrap mb-2">
+                ${dbBadgesHTML}
               </div>
               <p class="text-gray-400 text-sm mt-3">${getKindDescription(parseInt(kind))}</p>
             `;
             
-            stats.forEach(stat => {
-              const clickArea = document.createElement('div');
-              clickArea.className = 'absolute inset-0';
-              clickArea.style.cursor = 'pointer';
-              clickArea.onclick = () => loadEvents(kind, stat.db);
-              card.style.position = 'relative';
-              card.appendChild(clickArea);
-            });
+            // Card click shows first DB by default
+            card.onclick = () => {
+              if (stats.length > 0) {
+                loadEvents(kind, stats[0].db);
+              }
+            };
             
             grid.appendChild(card);
           });
