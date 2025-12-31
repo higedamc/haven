@@ -168,7 +168,7 @@ func initRelays() {
 			RelayName:        config.PrivateRelayName,
 			RelayPubkey:      nPubToPubkey(config.PrivateRelayNpub),
 			RelayDescription: config.PrivateRelayDescription,
-			RelayURL:         "wss://" + config.RelayURL + "/private",
+			RelayURL:         "ws://" + config.RelayURL + "/private",
 		}
 		err := tmpl.Execute(w, data)
 		if err != nil {
@@ -280,7 +280,7 @@ func initRelays() {
 			RelayName:        config.ChatRelayName,
 			RelayPubkey:      nPubToPubkey(config.ChatRelayNpub),
 			RelayDescription: config.ChatRelayDescription,
-			RelayURL:         "wss://" + config.RelayURL + "/chat",
+			RelayURL:         "ws://" + config.RelayURL + "/chat",
 		}
 		err := tmpl.Execute(w, data)
 		if err != nil {
@@ -351,7 +351,7 @@ func initRelays() {
 			RelayName:        config.OutboxRelayName,
 			RelayPubkey:      nPubToPubkey(config.OutboxRelayNpub),
 			RelayDescription: config.OutboxRelayDescription,
-			RelayURL:         "wss://" + config.RelayURL + "/outbox",
+			RelayURL:         "ws://" + config.RelayURL,
 		}
 		err := tmpl.Execute(w, data)
 		if err != nil {
@@ -476,7 +476,7 @@ func initRelays() {
 			RelayName:        config.InboxRelayName,
 			RelayPubkey:      nPubToPubkey(config.InboxRelayNpub),
 			RelayDescription: config.InboxRelayDescription,
-			RelayURL:         "wss://" + config.RelayURL + "/inbox",
+			RelayURL:         "ws://" + config.RelayURL + "/inbox",
 		}
 		err := tmpl.Execute(w, data)
 		if err != nil {
