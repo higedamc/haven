@@ -48,39 +48,115 @@
         <h1 class="text-4xl font-bold text-purple-400 mb-2">
           📊 Haven Database Dashboard
         </h1>
-        <p class="text-gray-400">View stored Nostr events by kind</p>
+        <p class="text-gray-400">View stored Nostr events and manage media files</p>
       </div>
 
-      <!-- Stats Summary -->
-      <div class="bg-gray-800 rounded-lg p-6 mb-8">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-xl font-semibold mb-2">Total Events</h2>
-            <p id="total-events" class="text-3xl font-bold text-purple-400">-</p>
-          </div>
-          <div>
-            <h2 class="text-xl font-semibold mb-2">Event Kinds</h2>
-            <p id="total-kinds" class="text-3xl font-bold text-purple-400">-</p>
-          </div>
-          <div>
-            <button 
-              onclick="loadStats()" 
-              class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition"
-            >
-              🔄 Refresh
-            </button>
-          </div>
+      <!-- Tabs -->
+      <div class="mb-8">
+        <div class="flex border-b border-gray-700">
+          <button 
+            id="tab-events" 
+            class="tab-button px-6 py-3 font-semibold border-b-2 border-purple-500 text-purple-400"
+            onclick="switchTab('events')"
+          >
+            📝 Events
+          </button>
+          <button 
+            id="tab-media" 
+            class="tab-button px-6 py-3 font-semibold text-gray-400 border-b-2 border-transparent hover:text-purple-400 transition"
+            onclick="switchTab('media')"
+          >
+            🌸 Media Files
+          </button>
         </div>
       </div>
 
-      <!-- Loading State -->
-      <div id="loading" class="text-center py-12">
-        <div class="loading mx-auto mb-4"></div>
-        <p class="text-gray-400">Loading database statistics...</p>
+      <!-- Events Tab Content -->
+      <div id="events-content">
+        <!-- Stats Summary -->
+        <div class="bg-gray-800 rounded-lg p-6 mb-8">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-semibold mb-2">Total Events</h2>
+              <p id="total-events" class="text-3xl font-bold text-purple-400">-</p>
+            </div>
+            <div>
+              <h2 class="text-xl font-semibold mb-2">Event Kinds</h2>
+              <p id="total-kinds" class="text-3xl font-bold text-purple-400">-</p>
+            </div>
+            <div>
+              <button 
+                onclick="loadStats()" 
+                class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition"
+              >
+                🔄 Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center py-12">
+          <div class="loading mx-auto mb-4"></div>
+          <p class="text-gray-400">Loading database statistics...</p>
+        </div>
+
+        <!-- Kind Cards Grid -->
+        <div id="kinds-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8" style="display: none;">
+        </div>
       </div>
 
-      <!-- Kind Cards Grid -->
-      <div id="kinds-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8" style="display: none;">
+      <!-- Media Tab Content -->
+      <div id="media-content" style="display: none;">
+        <!-- Media Stats Summary -->
+        <div class="bg-gray-800 rounded-lg p-6 mb-8">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-semibold mb-2">Total Files</h2>
+              <p id="total-media-files" class="text-3xl font-bold text-purple-400">-</p>
+            </div>
+            <div>
+              <h2 class="text-xl font-semibold mb-2">Total Size</h2>
+              <p id="total-media-size" class="text-3xl font-bold text-purple-400">-</p>
+            </div>
+            <div>
+              <button 
+                onclick="loadMediaFiles()" 
+                class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition"
+              >
+                🔄 Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Media Loading State -->
+        <div id="media-loading" class="text-center py-12">
+          <div class="loading mx-auto mb-4"></div>
+          <p class="text-gray-400">Loading media files...</p>
+        </div>
+
+        <!-- Media Files Table -->
+        <div id="media-table-container" class="bg-gray-800 rounded-lg overflow-hidden" style="display: none;">
+          <table class="w-full">
+            <thead class="bg-gray-900">
+              <tr>
+                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-400">Type</th>
+                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-400">SHA-256</th>
+                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-400">Size</th>
+                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-400">Uploaded</th>
+                <th class="px-6 py-4 text-center text-sm font-semibold text-gray-400">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="media-table-body" class="divide-y divide-gray-700">
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="media-empty" class="text-center py-12" style="display: none;">
+          <p class="text-gray-400 text-lg">No media files uploaded yet</p>
+        </div>
       </div>
 
       <!-- Event Details Modal -->
@@ -103,6 +179,34 @@
 
     <script>
       let statsData = null;
+      let mediaData = null;
+      let currentTab = 'events';
+
+      function switchTab(tab) {
+        currentTab = tab;
+        
+        // Update tab buttons
+        document.getElementById('tab-events').className = 
+          tab === 'events' 
+            ? 'tab-button px-6 py-3 font-semibold border-b-2 border-purple-500 text-purple-400'
+            : 'tab-button px-6 py-3 font-semibold text-gray-400 border-b-2 border-transparent hover:text-purple-400 transition';
+        
+        document.getElementById('tab-media').className = 
+          tab === 'media' 
+            ? 'tab-button px-6 py-3 font-semibold border-b-2 border-purple-500 text-purple-400'
+            : 'tab-button px-6 py-3 font-semibold text-gray-400 border-b-2 border-transparent hover:text-purple-400 transition';
+        
+        // Update content visibility
+        document.getElementById('events-content').style.display = tab === 'events' ? 'block' : 'none';
+        document.getElementById('media-content').style.display = tab === 'media' ? 'block' : 'none';
+        
+        // Load data if not already loaded
+        if (tab === 'events' && !statsData) {
+          loadStats();
+        } else if (tab === 'media' && !mediaData) {
+          loadMediaFiles();
+        }
+      }
 
       async function loadStats() {
         document.getElementById('loading').style.display = 'block';
@@ -250,6 +354,126 @@
           30078: 'Application-specific Data',
         };
         return descriptions[kind] || 'Unknown Event Type';
+      }
+
+      async function loadMediaFiles() {
+        document.getElementById('media-loading').style.display = 'block';
+        document.getElementById('media-table-container').style.display = 'none';
+        document.getElementById('media-empty').style.display = 'none';
+        
+        try {
+          const response = await fetch('/api/media');
+          const data = await response.json();
+          mediaData = data;
+          
+          document.getElementById('total-media-files').textContent = data.total.toLocaleString();
+          
+          // Calculate total size
+          const totalBytes = data.files.reduce((sum, file) => sum + file.size, 0);
+          document.getElementById('total-media-size').textContent = formatBytes(totalBytes);
+          
+          if (data.files.length === 0) {
+            document.getElementById('media-loading').style.display = 'none';
+            document.getElementById('media-empty').style.display = 'block';
+            return;
+          }
+          
+          // Render media files table
+          const tbody = document.getElementById('media-table-body');
+          tbody.innerHTML = '';
+          
+          data.files.sort((a, b) => b.uploaded - a.uploaded).forEach(file => {
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-gray-750 transition';
+            
+            const typeIcon = getFileTypeIcon(file.type);
+            const shortHash = file.sha256.substring(0, 12) + '...';
+            const date = new Date(file.uploaded * 1000).toLocaleString();
+            
+            row.innerHTML = `
+              <td class="px-6 py-4">
+                <div class="flex items-center">
+                  <span class="text-2xl mr-2">${typeIcon}</span>
+                  <span class="text-sm text-gray-400">${file.type.split('/')[1] || 'file'}</span>
+                </div>
+              </td>
+              <td class="px-6 py-4">
+                <code class="text-xs bg-gray-900 px-2 py-1 rounded" title="${file.sha256}">${shortHash}</code>
+              </td>
+              <td class="px-6 py-4 text-sm text-gray-300">
+                ${formatBytes(file.size)}
+              </td>
+              <td class="px-6 py-4 text-sm text-gray-400">
+                ${date}
+              </td>
+              <td class="px-6 py-4 text-center">
+                <a 
+                  href="/${file.sha256}" 
+                  target="_blank"
+                  class="inline-block bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm mr-2 transition"
+                  title="Download"
+                >
+                  ⬇️ Download
+                </a>
+                <button 
+                  onclick="deleteMediaFile('${file.sha256}')"
+                  class="inline-block bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm transition"
+                  title="Delete"
+                >
+                  🗑️ Delete
+                </button>
+              </td>
+            `;
+            
+            tbody.appendChild(row);
+          });
+          
+          document.getElementById('media-loading').style.display = 'none';
+          document.getElementById('media-table-container').style.display = 'block';
+        } catch (error) {
+          console.error('Error loading media files:', error);
+          document.getElementById('media-loading').innerHTML = 
+            '<p class="text-red-400">Error loading media files. Please try again.</p>';
+        }
+      }
+
+      async function deleteMediaFile(sha256) {
+        if (!confirm('Are you sure you want to delete this media file? This action cannot be undone.')) {
+          return;
+        }
+        
+        try {
+          const response = await fetch(`/api/media/${sha256}`, {
+            method: 'DELETE'
+          });
+          
+          if (response.ok) {
+            // Reload media files list
+            await loadMediaFiles();
+          } else {
+            alert('Failed to delete file. Please try again.');
+          }
+        } catch (error) {
+          console.error('Error deleting media file:', error);
+          alert('Error deleting file. Please try again.');
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+      }
+
+      function getFileTypeIcon(mimeType) {
+        if (mimeType.startsWith('image/')) return '🖼️';
+        if (mimeType.startsWith('video/')) return '🎥';
+        if (mimeType.startsWith('audio/')) return '🎵';
+        if (mimeType.includes('pdf')) return '📄';
+        if (mimeType.includes('text')) return '📝';
+        return '📎';
       }
 
       // Load stats on page load

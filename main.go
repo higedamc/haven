@@ -59,6 +59,8 @@ func main() {
 	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("templates/static"))))
 	http.HandleFunc("/api/stats", handleStats)
 	http.HandleFunc("/api/events/", handleEvents)
+	http.HandleFunc("/api/media", handleMediaList)
+	http.HandleFunc("/api/media/", handleMediaDelete)
 	http.HandleFunc("/dashboard", handleDashboard)
 	http.HandleFunc("/", dynamicRelayHandler)
 
@@ -238,4 +240,138 @@ func handleEvents(w http.ResponseWriter, r *http.Request) {
 		slog.Error("Error encoding events response", "error", err)
 		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 	}
+}
+
+type MediaFile struct {
+	SHA256    string `json:"sha256"`
+	Size      int64  `json:"size"`
+	Type      string `json:"type"`
+	URL       string `json:"url"`
+	Uploaded  int64  `json:"uploaded"`
+	PubKey    string `json:"pubkey"`
+}
+
+type MediaListResponse struct {
+	Files []MediaFile `json:"files"`
+	Total int         `json:"total"`
+}
+
+func handleMediaList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+
+	ctx := context.Background()
+	
+	// Query all blossom metadata events (kind 24242)
+	filter := nostr.Filter{
+		Kinds: []int{24242},
+	}
+
+	events, err := blossomDB.QueryEvents(ctx, filter)
+	if err != nil {
+		slog.Error("Error querying blossom events", "error", err)
+		http.Error(w, "Failed to query media files", http.StatusInternalServerError)
+		return
+	}
+
+	var mediaFiles []MediaFile
+	for event := range events {
+		sha256Tag := event.Tags.GetFirst([]string{"x", ""})
+		if sha256Tag == nil || len(*sha256Tag) < 2 {
+			continue
+		}
+
+		var size int64
+		sizeTag := event.Tags.GetFirst([]string{"size", ""})
+		if sizeTag != nil && len(*sizeTag) > 1 {
+			size, _ = strconv.ParseInt((*sizeTag)[1], 10, 64)
+		}
+
+		mediaType := "application/octet-stream"
+		typeTag := event.Tags.GetFirst([]string{"m", ""})
+		if typeTag != nil && len(*typeTag) > 1 {
+			mediaType = (*typeTag)[1]
+		}
+
+		url := ""
+		urlTag := event.Tags.GetFirst([]string{"url", ""})
+		if urlTag != nil && len(*urlTag) > 1 {
+			url = (*urlTag)[1]
+		}
+
+		mediaFiles = append(mediaFiles, MediaFile{
+			SHA256:   (*sha256Tag)[1],
+			Size:     size,
+			Type:     mediaType,
+			URL:      url,
+			Uploaded: int64(event.CreatedAt),
+			PubKey:   event.PubKey,
+		})
+	}
+
+	response := MediaListResponse{
+		Files: mediaFiles,
+		Total: len(mediaFiles),
+	}
+
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		slog.Error("Error encoding media list response", "error", err)
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
+}
+
+func handleMediaDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "DELETE")
+
+	pathParts := strings.Split(r.URL.Path, "/")
+	if len(pathParts) < 4 {
+		http.Error(w, "Invalid path", http.StatusBadRequest)
+		return
+	}
+
+	sha256 := pathParts[3]
+
+	// Delete the file from filesystem
+	err := fs.Remove(config.BlossomPath + "/" + sha256)
+	if err != nil {
+		slog.Error("Failed to delete blob file", "sha256", sha256, "error", err)
+		http.Error(w, "Failed to delete file", http.StatusInternalServerError)
+		return
+	}
+
+	// Delete metadata events from blossomDB
+	ctx := context.Background()
+	filter := nostr.Filter{
+		Kinds: []int{24242},
+		Tags: nostr.TagMap{
+			"x": []string{sha256},
+		},
+	}
+
+	events, err := blossomDB.QueryEvents(ctx, filter)
+	if err != nil {
+		slog.Error("Error querying blossom events for deletion", "error", err)
+	} else {
+		for event := range events {
+			if err := blossomDB.DeleteEvent(ctx, event); err != nil {
+				slog.Error("Failed to delete blossom metadata event", "error", err)
+			}
+		}
+	}
+
+	slog.Info("Media file deleted successfully", "sha256", sha256)
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"status": "deleted", "sha256": sha256})
 }
