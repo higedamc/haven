@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -70,6 +71,22 @@ func newLMDBBackend(path string) *lmdb.LMDBBackend {
 	}
 }
 
+// getMaxEventSizeForKind returns the maximum event size based on event kind
+func getMaxEventSizeForKind(kind int, maxEventSize int, maxLongFormSize int, enableKindSpecific bool) int {
+	if !enableKindSpecific {
+		return maxEventSize
+	}
+
+	switch kind {
+	case 30023, 30024: // Long-form content (NIP-23)
+		return maxLongFormSize
+	case 30040, 30041: // Long-form drafts and reviews
+		return maxLongFormSize
+	default:
+		return maxEventSize
+	}
+}
+
 func initRelays() {
 	if err := privateDB.Init(); err != nil {
 		panic(err)
@@ -116,6 +133,20 @@ func initRelays() {
 			time.Minute*time.Duration(privateRelayLimits.EventIPLimiterInterval),
 			privateRelayLimits.EventIPLimiterMaxTokens,
 		),
+		func(ctx context.Context, event *nostr.Event) (bool, string) {
+			eventJSON, _ := event.MarshalJSON()
+			eventSize := len(eventJSON)
+			maxSize := getMaxEventSizeForKind(
+				event.Kind,
+				privateRelayLimits.MaxEventSize,
+				privateRelayLimits.MaxLongFormContentSize,
+				privateRelayLimits.EnableKindSpecificLimits,
+			)
+			if eventSize > maxSize {
+				return true, fmt.Sprintf("error: content is too large: %d, max is %d (kind %d)", eventSize, maxSize, event.Kind)
+			}
+			return false, ""
+		},
 	)
 
 	privateRelay.RejectConnection = append(privateRelay.RejectConnection,
@@ -199,6 +230,20 @@ func initRelays() {
 			time.Minute*time.Duration(chatRelayLimits.EventIPLimiterInterval),
 			chatRelayLimits.EventIPLimiterMaxTokens,
 		),
+		func(ctx context.Context, event *nostr.Event) (bool, string) {
+			eventJSON, _ := event.MarshalJSON()
+			eventSize := len(eventJSON)
+			maxSize := getMaxEventSizeForKind(
+				event.Kind,
+				chatRelayLimits.MaxEventSize,
+				chatRelayLimits.MaxLongFormContentSize,
+				chatRelayLimits.EnableKindSpecificLimits,
+			)
+			if eventSize > maxSize {
+				return true, fmt.Sprintf("error: content is too large: %d, max is %d (kind %d)", eventSize, maxSize, event.Kind)
+			}
+			return false, ""
+		},
 	)
 
 	chatRelay.RejectConnection = append(chatRelay.RejectConnection,
@@ -311,6 +356,20 @@ func initRelays() {
 			time.Minute*time.Duration(outboxRelayLimits.EventIPLimiterInterval),
 			outboxRelayLimits.EventIPLimiterMaxTokens,
 		),
+		func(ctx context.Context, event *nostr.Event) (bool, string) {
+			eventJSON, _ := event.MarshalJSON()
+			eventSize := len(eventJSON)
+			maxSize := getMaxEventSizeForKind(
+				event.Kind,
+				outboxRelayLimits.MaxEventSize,
+				outboxRelayLimits.MaxLongFormContentSize,
+				outboxRelayLimits.EnableKindSpecificLimits,
+			)
+			if eventSize > maxSize {
+				return true, fmt.Sprintf("error: content is too large: %d, max is %d (kind %d)", eventSize, maxSize, event.Kind)
+			}
+			return false, ""
+		},
 	)
 
 	outboxRelay.RejectConnection = append(outboxRelay.RejectConnection,
@@ -431,6 +490,20 @@ func initRelays() {
 			time.Minute*time.Duration(inboxRelayLimits.EventIPLimiterInterval),
 			inboxRelayLimits.EventIPLimiterMaxTokens,
 		),
+		func(ctx context.Context, event *nostr.Event) (bool, string) {
+			eventJSON, _ := event.MarshalJSON()
+			eventSize := len(eventJSON)
+			maxSize := getMaxEventSizeForKind(
+				event.Kind,
+				inboxRelayLimits.MaxEventSize,
+				inboxRelayLimits.MaxLongFormContentSize,
+				inboxRelayLimits.EnableKindSpecificLimits,
+			)
+			if eventSize > maxSize {
+				return true, fmt.Sprintf("error: content is too large: %d, max is %d (kind %d)", eventSize, maxSize, event.Kind)
+			}
+			return false, ""
+		},
 	)
 
 	inboxRelay.RejectConnection = append(inboxRelay.RejectConnection,
