@@ -148,18 +148,32 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 	kindMap := make(map[int]map[string]int64)
 
 	for dbName, db := range databases {
+		dbTotal, countErr := db.CountEvents(ctx, nostr.Filter{})
+		if countErr != nil {
+			slog.Error("Error counting events", "db", dbName, "error", countErr)
+		} else {
+			total += dbTotal
+		}
+
 		events, err := db.QueryEvents(ctx, nostr.Filter{})
 		if err != nil {
 			slog.Error("Error querying events", "db", dbName, "error", err)
 			continue
 		}
 
+		var queriedCount int64
 		for event := range events {
 			if _, exists := kindMap[event.Kind]; !exists {
 				kindMap[event.Kind] = make(map[string]int64)
 			}
 			kindMap[event.Kind][dbName]++
-			total++
+			queriedCount++
+		}
+
+		// QueryEvents() can be backend-limited on empty filters. Fall back to
+		// query-derived totals only when CountEvents() is unavailable.
+		if countErr != nil {
+			total += queriedCount
 		}
 	}
 

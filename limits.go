@@ -21,6 +21,9 @@ type PrivateRelayLimits struct {
 	ConnectionRateLimiterTokensPerInterval int
 	ConnectionRateLimiterInterval          int
 	ConnectionRateLimiterMaxTokens         int
+	MaxEventSize                           int
+	MaxLongFormContentSize                 int
+	EnableKindSpecificLimits               bool
 }
 
 type ChatRelayLimits struct {
@@ -32,6 +35,9 @@ type ChatRelayLimits struct {
 	ConnectionRateLimiterTokensPerInterval int
 	ConnectionRateLimiterInterval          int
 	ConnectionRateLimiterMaxTokens         int
+	MaxEventSize                           int
+	MaxLongFormContentSize                 int
+	EnableKindSpecificLimits               bool
 }
 
 type InboxRelayLimits struct {
@@ -43,6 +49,9 @@ type InboxRelayLimits struct {
 	ConnectionRateLimiterTokensPerInterval int
 	ConnectionRateLimiterInterval          int
 	ConnectionRateLimiterMaxTokens         int
+	MaxEventSize                           int
+	MaxLongFormContentSize                 int
+	EnableKindSpecificLimits               bool
 }
 
 type OutboxRelayLimits struct {
@@ -54,6 +63,9 @@ type OutboxRelayLimits struct {
 	ConnectionRateLimiterTokensPerInterval int
 	ConnectionRateLimiterInterval          int
 	ConnectionRateLimiterMaxTokens         int
+	MaxEventSize                           int
+	MaxLongFormContentSize                 int
+	EnableKindSpecificLimits               bool
 }
 
 func initRelayLimits() {
@@ -66,6 +78,9 @@ func initRelayLimits() {
 		ConnectionRateLimiterTokensPerInterval: getEnvInt("PRIVATE_RELAY_CONNECTION_RATE_LIMITER_TOKENS_PER_INTERVAL", 3),
 		ConnectionRateLimiterInterval:          getEnvInt("PRIVATE_RELAY_CONNECTION_RATE_LIMITER_INTERVAL", 5),
 		ConnectionRateLimiterMaxTokens:         getEnvInt("PRIVATE_RELAY_CONNECTION_RATE_LIMITER_MAX_TOKENS", 9),
+		MaxEventSize:                           getEnvInt("PRIVATE_RELAY_MAX_EVENT_SIZE", 131072),            // 128KB
+		MaxLongFormContentSize:                 getEnvInt("PRIVATE_RELAY_MAX_LONG_FORM_SIZE", 1048576),       // 1MB
+		EnableKindSpecificLimits:               getEnvBool("PRIVATE_RELAY_ENABLE_KIND_SPECIFIC_LIMITS", true),
 	}
 
 	chatRelayLimits = ChatRelayLimits{
@@ -77,6 +92,9 @@ func initRelayLimits() {
 		ConnectionRateLimiterTokensPerInterval: getEnvInt("CHAT_RELAY_CONNECTION_RATE_LIMITER_TOKENS_PER_INTERVAL", 3),
 		ConnectionRateLimiterInterval:          getEnvInt("CHAT_RELAY_CONNECTION_RATE_LIMITER_INTERVAL", 3),
 		ConnectionRateLimiterMaxTokens:         getEnvInt("CHAT_RELAY_CONNECTION_RATE_LIMITER_MAX_TOKENS", 9),
+		MaxEventSize:                           getEnvInt("CHAT_RELAY_MAX_EVENT_SIZE", 131072),            // 128KB
+		MaxLongFormContentSize:                 getEnvInt("CHAT_RELAY_MAX_LONG_FORM_SIZE", 1048576),       // 1MB
+		EnableKindSpecificLimits:               getEnvBool("CHAT_RELAY_ENABLE_KIND_SPECIFIC_LIMITS", false), // Chat doesn't need long-form
 	}
 
 	inboxRelayLimits = InboxRelayLimits{
@@ -88,6 +106,9 @@ func initRelayLimits() {
 		ConnectionRateLimiterTokensPerInterval: getEnvInt("INBOX_RELAY_CONNECTION_RATE_LIMITER_TOKENS_PER_INTERVAL", 3),
 		ConnectionRateLimiterInterval:          getEnvInt("INBOX_RELAY_CONNECTION_RATE_LIMITER_INTERVAL", 1),
 		ConnectionRateLimiterMaxTokens:         getEnvInt("INBOX_RELAY_CONNECTION_RATE_LIMITER_MAX_TOKENS", 9),
+		MaxEventSize:                           getEnvInt("INBOX_RELAY_MAX_EVENT_SIZE", 131072),            // 128KB
+		MaxLongFormContentSize:                 getEnvInt("INBOX_RELAY_MAX_LONG_FORM_SIZE", 1048576),       // 1MB
+		EnableKindSpecificLimits:               getEnvBool("INBOX_RELAY_ENABLE_KIND_SPECIFIC_LIMITS", true),
 	}
 
 	outboxRelayLimits = OutboxRelayLimits{
@@ -99,6 +120,9 @@ func initRelayLimits() {
 		ConnectionRateLimiterTokensPerInterval: getEnvInt("OUTBOX_RELAY_CONNECTION_RATE_LIMITER_TOKENS_PER_INTERVAL", 3),
 		ConnectionRateLimiterInterval:          getEnvInt("OUTBOX_RELAY_CONNECTION_RATE_LIMITER_INTERVAL", 1),
 		ConnectionRateLimiterMaxTokens:         getEnvInt("OUTBOX_RELAY_CONNECTION_RATE_LIMITER_MAX_TOKENS", 9),
+		MaxEventSize:                           getEnvInt("OUTBOX_RELAY_MAX_EVENT_SIZE", 131072),            // 128KB
+		MaxLongFormContentSize:                 getEnvInt("OUTBOX_RELAY_MAX_LONG_FORM_SIZE", 1048576),       // 1MB
+		EnableKindSpecificLimits:               getEnvBool("OUTBOX_RELAY_ENABLE_KIND_SPECIFIC_LIMITS", true),
 	}
 
 	prettyPrintLimits("Private relay limits", privateRelayLimits)
