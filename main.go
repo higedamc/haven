@@ -40,9 +40,10 @@ func main() {
 	}
 
 	initRelays()
+	InitBlastrTransport()
 
 	go func() {
-		ensureImportRelays()
+		ensureImportRelays(*importFlag)
 		refreshTrustNetwork()
 
 		if *importFlag {
@@ -84,6 +85,8 @@ func dynamicRelayHandler(w http.ResponseWriter, r *http.Request) {
 		relay = chatRelay
 	} else if relayType == "/inbox" {
 		relay = inboxRelay
+	} else if relayType == "/groups" {
+		relay = groupsRelay
 	} else {
 		relay = outboxRelay
 	}
@@ -141,6 +144,7 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 	databases := map[string]DBBackend{
 		"private": privateDB,
 		"chat":    chatDB,
+		"groups":  groupsDB,
 		"outbox":  outboxDB,
 		"inbox":   inboxDB,
 	}
@@ -148,18 +152,32 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 	kindMap := make(map[int]map[string]int64)
 
 	for dbName, db := range databases {
+		dbTotal, countErr := db.CountEvents(ctx, nostr.Filter{})
+		if countErr != nil {
+			slog.Error("Error counting events", "db", dbName, "error", countErr)
+		} else {
+			total += dbTotal
+		}
+
 		events, err := db.QueryEvents(ctx, nostr.Filter{})
 		if err != nil {
 			slog.Error("Error querying events", "db", dbName, "error", err)
 			continue
 		}
 
+		var queriedCount int64
 		for event := range events {
 			if _, exists := kindMap[event.Kind]; !exists {
 				kindMap[event.Kind] = make(map[string]int64)
 			}
 			kindMap[event.Kind][dbName]++
-			total++
+			queriedCount++
+		}
+
+		// QueryEvents() is backend-limited by default for empty filters; keep a
+		// query-based fallback only when CountEvents() fails.
+		if countErr != nil {
+			total += queriedCount
 		}
 	}
 
@@ -211,6 +229,8 @@ func handleEvents(w http.ResponseWriter, r *http.Request) {
 		db = privateDB
 	case "chat":
 		db = chatDB
+	case "groups":
+		db = groupsDB
 	case "outbox":
 		db = outboxDB
 	case "inbox":

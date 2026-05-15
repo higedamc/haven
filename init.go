@@ -104,6 +104,10 @@ func initRelays() {
 		panic(err)
 	}
 
+	if err := groupsDB.Init(); err != nil {
+		panic(err)
+	}
+
 	if err := blossomDB.Init(); err != nil {
 		panic(err)
 	}
@@ -557,4 +561,5 @@ func initRelays() {
 		}
 	})
 
+	initGroupsRelay()
 }

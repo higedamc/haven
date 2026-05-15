@@ -14,7 +14,7 @@ import (
 
 const layout = "2006-01-02"
 
-func ensureImportRelays() {
+func ensureImportRelays(importMode bool) {
 	nErrors := 0
 	log.Println("🧪 Testing import relays")
 	for _, relay := range config.ImportSeedRelays {
@@ -27,9 +27,12 @@ func ensureImportRelays() {
 	}
 	if nErrors == 0 {
 		slog.Info("✅ All relays connected successfully")
-	} else if nErrors == len(config.ImportSeedRelays) {
+	} else if len(config.ImportSeedRelays) > 0 && nErrors == len(config.ImportSeedRelays) {
 		slog.Error("🚫 Unable to connect to any import relays, check your connectivity and relays_import.json file")
-		os.Exit(1)
+		if importMode {
+			os.Exit(1)
+		}
+		slog.Warn("⚠️ Continuing startup without working import relays (Tor SOCKS may still be bootstrapping). WoT/inbox may be limited until relays are reachable.")
 	} else {
 		slog.Warn("⚠️ Some relays failed to connect, proceeding, but this may cause issues")
 		slog.Info("ℹ️ If you always see this message during startup, consider removing the relays that are not working from your relays_import.json file")

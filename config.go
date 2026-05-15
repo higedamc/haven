@@ -59,6 +59,11 @@ type Config struct {
 	InboxRelayNpub                       string     `json:"inbox_relay_npub"`
 	InboxRelayDescription                string     `json:"inbox_relay_description"`
 	InboxRelayIcon                       string     `json:"inbox_relay_icon"`
+	GroupsRelayName                      string     `json:"groups_relay_name"`
+	GroupsRelayDescription               string     `json:"groups_relay_description"`
+	GroupsRelayIcon                      string     `json:"groups_relay_icon"`
+	GroupsRelayRequireWotForJoin         bool       `json:"groups_relay_require_wot_for_join"`
+	GroupsRelayAllowOpenCreation         bool       `json:"groups_relay_allow_open_creation"`
 	InboxPullIntervalSeconds             int        `json:"inbox_pull_interval_seconds"`
 	ImportStartDate                      string     `json:"import_start_date"`
 	ImportOwnerNotesFetchTimeoutSeconds  int        `json:"import_owned_notes_fetch_timeout_seconds"`
@@ -70,6 +75,13 @@ type Config struct {
 	WotFetchTimeoutSeconds               int        `json:"wot_fetch_timeout_seconds"`
 	LogLevel                             string     `json:"log_level"`
 	BlastrRelays                         []string   `json:"blastr_relays"`
+	BlastrTimeoutSeconds                 int        `json:"blastr_timeout_seconds"`
+	BlastrIPv6TimeoutSeconds             int        `json:"blastr_ipv6_timeout_seconds"`
+	BlastrMaxRetries                     int        `json:"blastr_max_retries"`
+	BlastrForceIPv6                      bool       `json:"blastr_force_ipv6"`
+	BlastrInsecureSkipVerify             bool       `json:"blastr_insecure_skip_verify"`
+	UseNativeTorProxy                    bool       `json:"use_native_tor_proxy"`
+	TorProxyAddress                      string     `json:"tor_proxy_address"`
 	AwsConfig                            *AwsConfig `json:"aws_config"`
 	S3Config                             *S3Config  `json:"s3_config"`
 	GcpConfig                            *GcpConfig `json:"gcp_config"`
@@ -107,8 +119,13 @@ func loadConfig() Config {
 		InboxRelayNpub:                       getEnv("INBOX_RELAY_NPUB"),
 		InboxRelayDescription:                getEnv("INBOX_RELAY_DESCRIPTION"),
 		InboxRelayIcon:                       getEnv("INBOX_RELAY_ICON"),
+		GroupsRelayName:                      getEnvString("GROUPS_RELAY_NAME", "Haven Groups"),
+		GroupsRelayDescription:               getEnvString("GROUPS_RELAY_DESCRIPTION", "NIP-29 relay-based groups"),
+		GroupsRelayIcon:                      getEnvString("GROUPS_RELAY_ICON", ""),
+		GroupsRelayRequireWotForJoin:         getEnvBool("GROUPS_RELAY_REQUIRE_WOT_FOR_JOIN", true),
+		GroupsRelayAllowOpenCreation:         getEnvBool("GROUPS_RELAY_ALLOW_OPEN_CREATION", false),
 		InboxPullIntervalSeconds:             getEnvInt("INBOX_PULL_INTERVAL_SECONDS", 3600),
-		ImportStartDate:                      getEnv("IMPORT_START_DATE"),
+		ImportStartDate:                      getEnvString("IMPORT_START_DATE", ""),
 		ImportOwnerNotesFetchTimeoutSeconds:  getEnvInt("IMPORT_OWNER_NOTES_FETCH_TIMEOUT_SECONDS", 30),
 		ImportTaggedNotesFetchTimeoutSeconds: getEnvInt("IMPORT_TAGGED_NOTES_FETCH_TIMEOUT_SECONDS", 120),
 		ImportQueryIntervalSeconds:           getEnvInt("IMPORT_QUERY_INTERVAL_SECONDS", 360000),
@@ -118,6 +135,13 @@ func loadConfig() Config {
 		WotFetchTimeoutSeconds:               getEnvInt("WOT_FETCH_TIMEOUT_SECONDS", 30),
 		LogLevel:                             getEnvString("HAVEN_LOG_LEVEL", "INFO"),
 		BlastrRelays:                         getRelayListFromFile(getEnv("BLASTR_RELAYS_FILE")),
+		BlastrTimeoutSeconds:                 getEnvInt("BLASTR_TIMEOUT_SECONDS", 15),
+		BlastrIPv6TimeoutSeconds:             getEnvInt("BLASTR_IPV6_TIMEOUT_SECONDS", 22),
+		BlastrMaxRetries:                     getEnvInt("BLASTR_MAX_RETRIES", 3),
+		BlastrForceIPv6:                      getEnvBool("BLASTR_FORCE_IPV6", false),
+		BlastrInsecureSkipVerify:             getEnvBool("BLASTR_INSECURE_SKIP_VERIFY", false),
+		UseNativeTorProxy:                    getEnvBool("USE_NATIVE_TOR_PROXY", false),
+		TorProxyAddress:                      getEnvString("TOR_PROXY_ADDRESS", ""),
 		AwsConfig:                            getAwsConfig(),
 		S3Config:                             getS3Config(),
 		GcpConfig:                            getGcpConfig(),

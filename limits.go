@@ -8,6 +8,7 @@ import (
 var (
 	privateRelayLimits PrivateRelayLimits
 	chatRelayLimits    ChatRelayLimits
+	groupsRelayLimits  GroupsRelayLimits
 	inboxRelayLimits   InboxRelayLimits
 	outboxRelayLimits  OutboxRelayLimits
 )
@@ -27,6 +28,20 @@ type PrivateRelayLimits struct {
 }
 
 type ChatRelayLimits struct {
+	EventIPLimiterTokensPerInterval        int
+	EventIPLimiterInterval                 int
+	EventIPLimiterMaxTokens                int
+	AllowEmptyFilters                      bool
+	AllowComplexFilters                    bool
+	ConnectionRateLimiterTokensPerInterval int
+	ConnectionRateLimiterInterval          int
+	ConnectionRateLimiterMaxTokens         int
+	MaxEventSize                           int
+	MaxLongFormContentSize                 int
+	EnableKindSpecificLimits               bool
+}
+
+type GroupsRelayLimits struct {
 	EventIPLimiterTokensPerInterval        int
 	EventIPLimiterInterval                 int
 	EventIPLimiterMaxTokens                int
@@ -97,6 +112,20 @@ func initRelayLimits() {
 		EnableKindSpecificLimits:               getEnvBool("CHAT_RELAY_ENABLE_KIND_SPECIFIC_LIMITS", false), // Chat doesn't need long-form
 	}
 
+	groupsRelayLimits = GroupsRelayLimits{
+		EventIPLimiterTokensPerInterval:        getEnvInt("GROUPS_RELAY_EVENT_IP_LIMITER_TOKENS_PER_INTERVAL", 50),
+		EventIPLimiterInterval:                 getEnvInt("GROUPS_RELAY_EVENT_IP_LIMITER_INTERVAL", 1),
+		EventIPLimiterMaxTokens:                getEnvInt("GROUPS_RELAY_EVENT_IP_LIMITER_MAX_TOKENS", 100),
+		AllowEmptyFilters:                      getEnvBool("GROUPS_RELAY_ALLOW_EMPTY_FILTERS", false),
+		AllowComplexFilters:                    getEnvBool("GROUPS_RELAY_ALLOW_COMPLEX_FILTERS", false),
+		ConnectionRateLimiterTokensPerInterval: getEnvInt("GROUPS_RELAY_CONNECTION_RATE_LIMITER_TOKENS_PER_INTERVAL", 3),
+		ConnectionRateLimiterInterval:          getEnvInt("GROUPS_RELAY_CONNECTION_RATE_LIMITER_INTERVAL", 3),
+		ConnectionRateLimiterMaxTokens:         getEnvInt("GROUPS_RELAY_CONNECTION_RATE_LIMITER_MAX_TOKENS", 9),
+		MaxEventSize:                           getEnvInt("GROUPS_RELAY_MAX_EVENT_SIZE", 131072),
+		MaxLongFormContentSize:                 getEnvInt("GROUPS_RELAY_MAX_LONG_FORM_SIZE", 1048576),
+		EnableKindSpecificLimits:               getEnvBool("GROUPS_RELAY_ENABLE_KIND_SPECIFIC_LIMITS", true),
+	}
+
 	inboxRelayLimits = InboxRelayLimits{
 		EventIPLimiterTokensPerInterval:        getEnvInt("INBOX_RELAY_EVENT_IP_LIMITER_TOKENS_PER_INTERVAL", 10),
 		EventIPLimiterInterval:                 getEnvInt("INBOX_RELAY_EVENT_IP_LIMITER_INTERVAL", 1),
@@ -127,6 +156,7 @@ func initRelayLimits() {
 
 	prettyPrintLimits("Private relay limits", privateRelayLimits)
 	prettyPrintLimits("Chat relay limits", chatRelayLimits)
+	prettyPrintLimits("Groups relay limits", groupsRelayLimits)
 	prettyPrintLimits("Inbox relay limits", inboxRelayLimits)
 	prettyPrintLimits("Outbox relay limits", outboxRelayLimits)
 }
