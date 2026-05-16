@@ -80,6 +80,8 @@ type Config struct {
 	BlastrMaxRetries                     int        `json:"blastr_max_retries"`
 	BlastrForceIPv6                      bool       `json:"blastr_force_ipv6"`
 	BlastrInsecureSkipVerify             bool       `json:"blastr_insecure_skip_verify"`
+	EnableMarmotMIP00                    bool       `json:"enable_marmot_mip00"`
+	MarmotMIP00MaxEventSize              int        `json:"marmot_mip00_max_event_size"`
 	UseNativeTorProxy                    bool       `json:"use_native_tor_proxy"`
 	TorProxyAddress                      string     `json:"tor_proxy_address"`
 	AwsConfig                            *AwsConfig `json:"aws_config"`
@@ -140,6 +142,8 @@ func loadConfig() Config {
 		BlastrMaxRetries:                     getEnvInt("BLASTR_MAX_RETRIES", 3),
 		BlastrForceIPv6:                      getEnvBool("BLASTR_FORCE_IPV6", false),
 		BlastrInsecureSkipVerify:             getEnvBool("BLASTR_INSECURE_SKIP_VERIFY", false),
+		EnableMarmotMIP00:                    getEnvBool("HAVEN_ENABLE_MARMOT_MIP00", true),
+		MarmotMIP00MaxEventSize:              getEnvInt("HAVEN_MARMOT_MIP00_MAX_EVENT_SIZE", 262144),
 		UseNativeTorProxy:                    getEnvBool("USE_NATIVE_TOR_PROXY", false),
 		TorProxyAddress:                      getEnvString("TOR_PROXY_ADDRESS", ""),
 		AwsConfig:                            getAwsConfig(),

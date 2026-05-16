@@ -73,6 +73,13 @@ func newLMDBBackend(path string) *lmdb.LMDBBackend {
 
 // getMaxEventSizeForKind returns the maximum event size based on event kind
 func getMaxEventSizeForKind(kind int, maxEventSize int, maxLongFormSize int, enableKindSpecific bool) int {
+	if isMarmotMIP00Kind(kind) {
+		if config.MarmotMIP00MaxEventSize > maxEventSize {
+			return config.MarmotMIP00MaxEventSize
+		}
+		return maxEventSize
+	}
+
 	if !enableKindSpecific {
 		return maxEventSize
 	}
@@ -278,36 +285,8 @@ func initRelays() {
 		return false, ""
 	})
 
-	allowedKinds := []int{
-		// Regular kinds
-		nostr.KindSimpleGroupChatMessage,
-		nostr.KindSimpleGroupThreadedReply,
-		nostr.KindSimpleGroupThread,
-		nostr.KindSimpleGroupReply,
-		nostr.KindChannelMessage,
-		nostr.KindChannelHideMessage,
-
-		nostr.KindGiftWrap,
-
-		nostr.KindSimpleGroupPutUser,
-		nostr.KindSimpleGroupRemoveUser,
-		nostr.KindSimpleGroupEditMetadata,
-		nostr.KindSimpleGroupDeleteEvent,
-		nostr.KindSimpleGroupCreateGroup,
-		nostr.KindSimpleGroupDeleteGroup,
-		nostr.KindSimpleGroupCreateInvite,
-		nostr.KindSimpleGroupJoinRequest,
-		nostr.KindSimpleGroupLeaveRequest,
-
-		// Addressable kinds
-		nostr.KindSimpleGroupMetadata,
-		nostr.KindSimpleGroupAdmins,
-		nostr.KindSimpleGroupMembers,
-		nostr.KindSimpleGroupRoles,
-	}
-
 	chatRelay.RejectEvent = append(chatRelay.RejectEvent, func(ctx context.Context, event *nostr.Event) (bool, string) {
-		for _, kind := range allowedKinds {
+		for _, kind := range chatAcceptedKinds() {
 			if event.Kind == kind {
 				return false, ""
 			}
@@ -385,7 +364,10 @@ func initRelays() {
 	)
 
 	outboxRelay.StoreEvent = append(outboxRelay.StoreEvent, outboxDB.SaveEvent, func(ctx context.Context, event *nostr.Event) error {
-		go blast(event)
+		// Keep KeyPackages scoped to intended relays unless explicitly relayed by clients.
+		if !isMarmotMIP00Kind(event.Kind) {
+			go blast(event)
+		}
 		return nil
 	})
 	outboxRelay.QueryEvents = append(outboxRelay.QueryEvents, outboxDB.QueryEvents)
