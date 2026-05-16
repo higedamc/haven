@@ -162,6 +162,22 @@ func groupsRelayRejectJoinPolicy(ctx context.Context, event *nostr.Event) (bool,
 	return true, "join requests require web-of-trust membership on this relay"
 }
 
+func groupsRelayRejectMarmotPolicy(ctx context.Context, event *nostr.Event) (bool, string) {
+	if !isMarmotMIP00Kind(event.Kind) {
+		return false, ""
+	}
+
+	ownerPk := nPubToPubkey(config.OwnerNpub)
+	if event.PubKey == ownerPk {
+		return false, ""
+	}
+	if wotMap != nil && wotMap[event.PubKey] {
+		return false, ""
+	}
+
+	return true, "marmot MIP-00 events require owner or web-of-trust publisher"
+}
+
 func initGroupsRelay() {
 	sk := loadGroupsRelaySecretKey()
 
@@ -184,6 +200,7 @@ func initGroupsRelay() {
 		groupsRelayRejectEventSize,
 		groupsRelayRejectCreateGroupPolicy,
 		groupsRelayRejectJoinPolicy,
+		groupsRelayRejectMarmotPolicy,
 		policies.PreventLargeTags(64),
 		policies.PreventTooManyIndexableTags(6, []int{nostr.KindSimpleGroupDeleteEvent}, nil),
 		policies.RestrictToSpecifiedKinds(false, groupsAcceptedKinds()...),

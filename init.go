@@ -74,10 +74,14 @@ func newLMDBBackend(path string) *lmdb.LMDBBackend {
 // getMaxEventSizeForKind returns the maximum event size based on event kind
 func getMaxEventSizeForKind(kind int, maxEventSize int, maxLongFormSize int, enableKindSpecific bool) int {
 	if isMarmotMIP00Kind(kind) {
-		if config.MarmotMIP00MaxEventSize > maxEventSize {
-			return config.MarmotMIP00MaxEventSize
+		candidate := maxEventSize
+		if config.MarmotMIP00MaxEventSize > candidate {
+			candidate = config.MarmotMIP00MaxEventSize
 		}
-		return maxEventSize
+		if candidate > maxMarmotMIP00EventSizeBytes {
+			return maxMarmotMIP00EventSizeBytes
+		}
+		return candidate
 	}
 
 	if !enableKindSpecific {
@@ -288,6 +292,11 @@ func initRelays() {
 	chatRelay.RejectEvent = append(chatRelay.RejectEvent, func(ctx context.Context, event *nostr.Event) (bool, string) {
 		for _, kind := range chatAcceptedKinds() {
 			if event.Kind == kind {
+				if isMarmotMIP00Kind(event.Kind) {
+					if event.PubKey != nPubToPubkey(config.OwnerNpub) && !wotMap[event.PubKey] {
+						return true, "marmot MIP-00 events require owner or web-of-trust publisher"
+					}
+				}
 				return false, ""
 			}
 		}

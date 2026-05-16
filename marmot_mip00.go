@@ -6,6 +6,7 @@ const (
 	kindMarmotKeyPackageLegacy    = 443
 	kindMarmotKeyPackageCurrent   = 30443
 	kindMarmotKeyPackageRelayList = 10051
+	maxMarmotMIP00EventSizeBytes  = 524288 // 512KB absolute hard cap
 )
 
 // marmotMIP00Kinds returns all kinds needed for compatibility-first MIP-00 interop.
